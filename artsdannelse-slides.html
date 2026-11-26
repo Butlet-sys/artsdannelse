@@ -1,0 +1,1418 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fra én art til to – visuell presentasjon</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #203643;
+      background: #eaf0f2;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      justify-items: center;
+      align-items: center;
+      gap: 12px;
+      padding: 18px;
+    }
+
+    .deck {
+      width: min(96vw, 1280px, calc((100vh - 100px) * 16 / 9));
+      aspect-ratio: 16 / 9;
+      position: relative;
+      overflow: hidden;
+      border-radius: 24px;
+      background: #f7faf9;
+      box-shadow: 0 16px 48px #233a4a24;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: clamp(12px, 2vh, 18px);
+      padding: clamp(20px, 3.8vw, 48px);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateX(24px);
+      transition: opacity .25s ease, transform .25s ease, visibility .25s;
+      background: #f7faf9;
+    }
+
+    .slide.active {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(0);
+      z-index: 1;
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: #39738d;
+      font-size: clamp(12px, 1.3vw, 16px);
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { margin-bottom: 12px; font-size: clamp(32px, 4.5vw, 58px); line-height: 1.05; }
+    h2 { margin-bottom: 10px; font-size: clamp(25px, 3vw, 40px); line-height: 1.1; }
+    h3 { line-height: 1.2; }
+    p { font-size: clamp(16px, 1.7vw, 21px); line-height: 1.45; }
+    .lead { max-width: 760px; color: #526a76; }
+    .note { color: #5a7079; font-size: clamp(13px, 1.3vw, 16px); }
+    .center { text-align: center; }
+    .slide:nth-of-type(3) .content { gap: 8px; }
+    .slide:first-of-type .population { min-height: 96px; padding: 14px 22px; }
+    .slide:first-of-type .population .mouse { animation: mouse-hop 1.25s ease-in-out infinite alternate; }
+    .slide:first-of-type .population .mouse:nth-child(2) { animation-delay: .18s; }
+    .slide:first-of-type .population .mouse:nth-child(3) { animation-delay: .36s; }
+    .slide:first-of-type .population .mouse:nth-child(4) { animation-delay: .54s; }
+    .slide:nth-of-type(2) .content { gap: 12px; }
+    .slide:nth-of-type(2) .takeaway { margin: 0; font-size: clamp(15px, 1.4vw, 18px); text-align: center; }
+
+    .content {
+      min-height: 0;
+      display: grid;
+      align-content: center;
+      gap: 18px;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .card {
+      padding: clamp(16px, 2vw, 26px);
+      border: 1px solid #dce6e8;
+      border-radius: 20px;
+      background: #fff;
+    }
+    .card h3 { margin-bottom: 8px; }
+    .card p:last-child { margin-bottom: 0; }
+
+    .population {
+      display: flex;
+      justify-content: center;
+      align-items: end;
+      gap: clamp(10px, 3vw, 38px);
+      min-height: 145px;
+      padding: 22px;
+      border-radius: 18px;
+      background: #eaf2df;
+    }
+
+    .mouse {
+      width: clamp(58px, 8vw, 100px);
+      height: 66px;
+    }
+
+    .mouse, .speciation-mouse, .settled-mouse { fill: currentColor; }
+
+    .isolation-map {
+      position: relative;
+      min-height: 230px;
+      overflow: hidden;
+      border-radius: 22px;
+      background: #dcedf3;
+    }
+
+    .map-land {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 12% 24%, #ffffff42 0 8%, transparent 9%),
+        radial-gradient(ellipse at 82% 72%, #a9c99470 0 12%, transparent 13%),
+        linear-gradient(135deg, #d7e6c9, #c3d9b2);
+    }
+
+    .map-label {
+      position: absolute;
+      z-index: 4;
+      top: 9%;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #ffffffc9;
+      color: #355360;
+      font-size: clamp(12px, 1.25vw, 16px);
+      font-weight: 800;
+      letter-spacing: .06em;
+      opacity: 0;
+    }
+
+    .map-label-single {
+      left: 50%;
+      transform: translateX(-50%);
+      animation: map-one-label 14s ease-in-out 1 both paused;
+    }
+
+    .map-label-a, .map-label-b {
+      animation: map-split-labels 14s ease-in-out 1 both paused;
+    }
+
+    .map-label-a { left: 22%; }
+    .map-label-b { right: 22%; }
+
+    .map-mouse {
+      position: absolute;
+      z-index: 2;
+      left: var(--start-left);
+      top: var(--start-top);
+      width: clamp(38px, 4.6vw, 52px);
+      height: 44px;
+      transform: translateX(-50%);
+      fill: currentColor;
+      animation: map-mouse-split 14s ease-in-out 1 both paused;
+    }
+
+    .map-split-water {
+      position: absolute;
+      z-index: 3;
+      inset: 0 auto 0 50%;
+      width: 0;
+      overflow: hidden;
+      transform: translateX(-50%);
+      display: grid;
+      place-items: center;
+      align-content: center;
+      gap: 8px;
+      background:
+        repeating-linear-gradient(0deg, #ffffff35 0 2px, transparent 2px 25px),
+        linear-gradient(90deg, #a4d0dc, #74b6c8 50%, #a4d0dc);
+      color: #397d97;
+      text-align: center;
+      animation: map-sea-split 14s ease-in-out 1 both paused;
+    }
+
+    .map-water-label {
+      font-size: clamp(11px, 1.2vw, 14px);
+      font-weight: 800;
+      letter-spacing: .08em;
+      opacity: 0;
+      animation: map-split-labels 14s ease-in-out 1 both paused;
+    }
+
+    .map-split-water .waves { display: grid; gap: 7px; width: 44px; }
+    .map-split-water .waves span { animation-play-state: paused; }
+
+    .map-caption {
+      position: absolute;
+      z-index: 5;
+      right: 10px;
+      bottom: 8px;
+      left: 10px;
+      width: fit-content;
+      max-width: calc(100% - 20px);
+      margin: auto;
+      padding: 7px 12px;
+      border-radius: 12px;
+      background: #ffffffdf;
+      color: #355360;
+      font-size: clamp(13px, 1.35vw, 16px);
+      font-weight: 700;
+      text-align: center;
+      opacity: 0;
+      animation: map-caption-start 14s ease-in-out 1 both paused;
+    }
+
+    .map-caption-end { animation-name: map-caption-end; }
+    .map-label-a, .map-label-b, .map-water-label, .map-caption-end { opacity: 0; }
+
+    .map-replay {
+      justify-self: center;
+      min-width: 0;
+      padding: 9px 16px;
+      font-size: 15px;
+    }
+
+    .isolation-map.is-playing .map-split-water,
+    .isolation-map.is-playing .map-water-label,
+    .isolation-map.is-playing .map-mouse,
+    .isolation-map.is-playing .map-label,
+    .isolation-map.is-playing .map-caption {
+      animation-play-state: running;
+    }
+
+    .isolation-map.is-playing .map-split-water .waves span {
+      animation-play-state: running;
+    }
+
+    .waves span {
+      height: 6px;
+      border-top: 2px solid #65a4ba;
+      border-radius: 50%;
+      animation: wave-sway 1.4s ease-in-out infinite alternate;
+    }
+    .waves span:nth-child(2) { animation-delay: .2s; }
+    .waves span:nth-child(3) { animation-delay: .4s; }
+
+    .dna-intro {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+    .dna-evolution {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1.25fr);
+      align-items: center;
+      gap: 8px;
+    }
+    .dna-state.populations { text-align: left; }
+    .group-sequence { display: grid; gap: 3px; margin-top: 8px; }
+    .group-sequence + .group-sequence { padding-top: 7px; border-top: 1px solid #dce6e8; }
+    .group-label { color: #526a76; font-size: 13px; font-weight: 700; }
+    .group-sequence .pair-row { gap: 4px; }
+    .group-sequence .base { min-width: 20px; padding: 3px; font-size: 15px; }
+    .dna-state {
+      min-width: 0;
+      padding: 10px 12px;
+      border: 1px solid #dce6e8;
+      border-radius: 16px;
+      background: #fff;
+      text-align: center;
+    }
+    .dna-state h3 { margin: 0 0 10px; font-size: clamp(15px, 1.5vw, 19px); }
+    .dna-state .pair-row { justify-content: center; flex-wrap: nowrap; gap: 4px; }
+    .dna-state .base { min-width: 16px; padding: 3px; font-size: 15px; }
+    .mutation-note {
+      padding: 6px 12px;
+      border-radius: 14px;
+      background: #edf3f5;
+      color: #405c69;
+      font-size: clamp(14px, 1.4vw, 17px);
+      line-height: 1.4;
+      text-align: center;
+    }
+    .evolution-sequence {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      align-items: stretch;
+    }
+    .slide:nth-of-type(3) .evolution-sequence {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: none;
+      gap: 8px;
+    }
+    .slide:nth-of-type(3) .content {
+      align-content: start;
+      overflow: hidden;
+      gap: 8px;
+    }
+    .slide:nth-of-type(3) .evolution-step {
+      opacity: 1;
+      animation: none;
+      transform: none;
+      box-shadow: none;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .slide:nth-of-type(3) .evolution-step {
+      padding: 6px 8px;
+    }
+    .slide:nth-of-type(3) .evolution-step h3 {
+      margin-bottom: 4px;
+      font-size: clamp(12px, 1.25vw, 15px);
+    }
+    .slide:nth-of-type(3) .evolution-step p {
+      min-height: 0;
+      margin-bottom: 4px;
+      font-size: clamp(10px, 1vw, 12px);
+      line-height: 1.2;
+    }
+    .slide:nth-of-type(3) .evolution-step:not(:last-child)::after {
+      display: none;
+    }
+    .slide:nth-of-type(3) .dna-mini {
+      gap: 4px;
+    }
+    .slide:nth-of-type(3) .dna-line {
+      grid-template-columns: 38px minmax(0, 1fr);
+      gap: 2px;
+    }
+    .slide:nth-of-type(3) .dna-mini .base {
+      min-width: 13px;
+      padding: 2px;
+      font-size: 10px;
+    }
+    .slide:nth-of-type(3) .dna-line-label {
+      font-size: 10px;
+      line-height: 1.05;
+    }
+    .slide:nth-of-type(3) .mutation-caption,
+    .slide:nth-of-type(3) .inheritance-caption {
+      margin-top: 6px;
+      padding: 5px 8px;
+    }
+    .slide:nth-of-type(3) .mutation-note {
+      padding: 4px 8px;
+      font-size: clamp(10px, 1vw, 12px);
+      line-height: 1.2;
+      white-space: normal;
+    }
+    .evolution-step {
+      position: relative;
+      min-width: 0;
+      padding: 14px;
+      border: 1px solid #dce6e8;
+      border-radius: 16px;
+      background: #fff;
+      opacity: .7;
+      animation: evolution-focus 16s linear infinite;
+      animation-play-state: paused;
+    }
+    .slide.active .evolution-step { animation-play-state: running; }
+    .evolution-step:nth-child(2) { animation-delay: 4s; }
+    .evolution-step:nth-child(3) { animation-delay: 8s; }
+    .evolution-step:nth-child(4) { animation-delay: 12s; }
+    .evolution-step:not(:last-child)::after {
+      content: "→";
+      position: absolute;
+      z-index: 1;
+      top: 50%;
+      right: -13px;
+      color: #718996;
+      font-size: 19px;
+      font-weight: 700;
+    }
+    .evolution-step h3 { margin: 0 0 7px; font-size: clamp(15px, 1.45vw, 18px); }
+    .evolution-step p { min-height: 62px; margin: 0 0 10px; color: #526a76; font-size: clamp(13px, 1.2vw, 15px); line-height: 1.35; }
+    .dna-mini { display: grid; gap: 6px; }
+    .dna-line { display: grid; grid-template-columns: 35px minmax(0, 1fr); align-items: center; gap: 4px; }
+    .dna-line-label { color: #526a76; font-size: 12px; font-weight: 700; }
+    .dna-mini .pair-row { flex-wrap: nowrap; gap: 2px; }
+    .dna-mini .base { min-width: 15px; padding: 3px; font-size: 12px; }
+    .dna-mini .mutation { outline-width: 2px; outline-offset: 1px; }
+    .mutation-caption {
+      margin-top: 9px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: #fff3dd;
+      color: #6d4d1f;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .inheritance-caption {
+      margin-top: 10px;
+      padding: 8px;
+      border-radius: 10px;
+      background: #edf3f5;
+      color: #405c69;
+      font-size: 12px;
+      font-weight: 650;
+      line-height: 1.35;
+    }
+    .mobile-sequence-hint { display: none; }
+
+    @keyframes evolution-focus {
+      0%, 19% { opacity: 1; border-color: #39738d; box-shadow: 0 0 0 3px #39738d24; transform: translateY(-3px); }
+      21%, 100% { opacity: .7; border-color: #dce6e8; box-shadow: none; transform: translateY(0); }
+    }
+
+    .dna-card {
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: #fff;
+      border: 1px solid #dce6e8;
+    }
+
+    .dna-card strong { display: block; margin-bottom: 8px; }
+    .pair-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .pair { display: inline-flex; overflow: hidden; border-radius: 8px; border: 1px solid #d4dfe3; }
+    .base { min-width: 25px; padding: 5px 6px; color: #203643; font-size: 17px; font-weight: 800; text-align: center; }
+    .base + .base { border-left: 1px solid #fff9; }
+    .a { background: #f4c56f; }
+    .t { background: #91c6df; }
+    .c { background: #a7d6a1; }
+    .g { background: #c3afe6; }
+    .mutation { outline: 3px solid #e39b39; outline-offset: 2px; }
+    .evolution-step { --step-delay: 0s; }
+    .evolution-step:nth-child(2) { --step-delay: 4s; }
+    .evolution-step:nth-child(3) { --step-delay: 8s; }
+    .evolution-step:nth-child(4) { --step-delay: 12s; }
+    .evolution-step .pair {
+      --pair-delay: 0s;
+      transform-origin: center;
+      animation: dna-signal 16s ease-in-out calc(var(--step-delay) + var(--pair-delay)) infinite paused;
+    }
+    .evolution-step .pair:nth-child(2) { --pair-delay: .35s; }
+    .evolution-step .pair:nth-child(3) { --pair-delay: .7s; }
+    .evolution-step .pair:nth-child(4) { --pair-delay: 1.05s; }
+    .evolution-step .pair:nth-child(5) { --pair-delay: 1.4s; }
+    .slide.active .evolution-step .pair { animation-play-state: running; }
+    .dna-arrow { color: #718996; font-size: 28px; font-weight: 700; }
+
+    .branch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .branch .card { padding: 16px; }
+    .branch h3 { margin: 0 0 10px; font-size: 18px; }
+    .branch .note { margin: 10px 0 0; }
+    .lineage { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .lineage .dna-card { min-width: 0; }
+    .lineage h3 { margin: 0 0 10px; font-size: clamp(16px, 1.5vw, 19px); }
+    .dna-explain {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .explain-box {
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: #edf3f5;
+      color: #405c69;
+      font-size: clamp(14px, 1.4vw, 17px);
+      line-height: 1.4;
+    }
+
+    .generations {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .generation-panel {
+      padding: 18px;
+      border-radius: 18px;
+    }
+
+    .generation-panel.forest { background: #eaf2df; }
+    .generation-panel.beach { background: #faf0db; }
+    .generation-panel h3 { margin: 0 0 4px; font-size: clamp(17px, 1.8vw, 22px); }
+    .generation-panel > p { margin-bottom: 12px; color: #526a76; font-size: clamp(13px, 1.35vw, 16px); }
+
+    .snapshots { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr) 22px minmax(0, 1fr); align-items: center; gap: 4px; }
+    .snapshot {
+      min-width: 0;
+      padding: 9px 5px;
+      border: 2px solid transparent;
+      border-radius: 12px;
+      text-align: center;
+      transition: border-color .2s, background-color .2s, transform .2s;
+      animation: generation-focus 9s ease-in-out infinite paused;
+    }
+
+    .snapshot.current {
+      border-color: #39738d;
+      background: #ffffffc9;
+      transform: translateY(-3px);
+    }
+
+    .slide.active .snapshot { animation-play-state: running; }
+    .snapshot[data-generation="1"] { animation-delay: 3s; }
+    .snapshot[data-generation="2"] { animation-delay: 6s; }
+
+    @keyframes generation-focus {
+      0%, 27% { border-color: #39738d; background: #ffffffc9; transform: translateY(-3px); }
+      33%, 100% { border-color: transparent; background: transparent; transform: translateY(0); }
+    }
+
+    .speciation-movie {
+      display: grid;
+      justify-items: center;
+      gap: 10px;
+    }
+
+    .speciation-stage {
+      position: relative;
+      width: 100%;
+      min-height: 220px;
+      aspect-ratio: 2.6 / 1;
+      overflow: hidden;
+      border: 1px solid #dce6e8;
+      border-radius: 20px;
+      background: linear-gradient(#dceef4 0 70%, #e8f0e2 70%);
+      isolation: isolate;
+    }
+
+    .speciation-forest, .speciation-beach {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 50%;
+    }
+
+    .speciation-forest {
+      background:
+        radial-gradient(ellipse at 18% 76%, #a9c994 0 10%, transparent 11%),
+        radial-gradient(ellipse at 78% 84%, #93bd7a 0 12%, transparent 13%),
+        linear-gradient(#e9f2df 0 64%, #bdd3a8 64%);
+    }
+
+    .speciation-beach {
+      right: 0;
+      left: auto;
+      background:
+        radial-gradient(ellipse at 22% 84%, #eed49d 0 12%, transparent 13%),
+        radial-gradient(ellipse at 78% 76%, #e8ca8e 0 11%, transparent 12%),
+        linear-gradient(#e9f2df 0 64%, #f3dfb3 64%);
+    }
+
+    .speciation-label {
+      position: absolute;
+      z-index: 3;
+      top: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #ffffffd9;
+      color: #355360;
+      font-size: clamp(12px, 1.25vw, 16px);
+      font-weight: 800;
+      letter-spacing: .04em;
+    }
+
+    .speciation-label.forest-label { left: 8%; }
+    .speciation-label.beach-label { right: 8%; }
+
+    .speciation-water {
+      position: absolute;
+      z-index: 1;
+      inset: 0 auto 0 41%;
+      width: 18%;
+      background:
+        repeating-linear-gradient(0deg, transparent 0 22px, #ffffff35 23px 25px),
+        linear-gradient(90deg, #85bfd0, #4f9bb4 48%, #85bfd0);
+    }
+
+    .speciation-bridge {
+      position: absolute;
+      z-index: 2;
+      inset: 0 auto 0 38%;
+      width: 24%;
+      background: linear-gradient(#b3cb98 0 69%, #a4c286 69%);
+      transform-origin: center;
+      animation: bridge-split 16s ease-in-out 1 both paused;
+    }
+
+    .speciation-mouse {
+      position: absolute;
+      z-index: 4;
+      bottom: var(--mouse-bottom, 20%);
+      left: 50%;
+      width: clamp(46px, 6vw, 68px);
+      height: 56px;
+      transform: translateX(-50%);
+      color: var(--mouse-color, #8d6654);
+    }
+
+    .speciation-mouse.walker {
+      animation: var(--travel-animation) 16s ease-in-out var(--travel-delay, 0s) 1 both paused,
+        mouse-hop .24s ease-in-out var(--travel-delay, 0s) infinite alternate paused;
+    }
+
+    .walker.forest-walker { --travel-animation: travel-to-forest; }
+    .walker.beach-walker { --travel-animation: travel-to-beach; }
+    .walker:nth-of-type(2) { --travel-delay: .18s; }
+    .walker:nth-of-type(3) { --travel-delay: .36s; }
+    .walker:nth-of-type(4) { --travel-delay: .54s; }
+    .walker:nth-of-type(5) { --travel-delay: .72s; }
+    .walker:nth-of-type(6) { --travel-delay: .9s; }
+    .walker:nth-of-type(7) { --travel-delay: 1.08s; }
+    .walker:nth-of-type(8) { --travel-delay: 1.26s; }
+    .walker:nth-of-type(9) { --travel-delay: 1.44s; }
+
+    .generation-set {
+      position: absolute;
+      z-index: 4;
+      bottom: 32%;
+      display: flex;
+      align-items: end;
+      justify-content: center;
+      gap: clamp(2px, .7vw, 9px);
+      width: 36%;
+      opacity: 0;
+    }
+
+    .generation-set.forest-population { left: 5%; }
+    .generation-set.beach-population { right: 5%; }
+    .generation-set.early-generation { animation: reveal-early 16s ease-in-out 1 both paused; }
+    .generation-set.late-generation { animation: reveal-late 16s ease-in-out 1 both paused; }
+
+    .settled-mouse {
+      width: clamp(36px, 4.8vw, 56px);
+      height: 48px;
+      animation: mouse-hop .35s ease-in-out infinite alternate paused;
+    }
+
+    .settled-mouse:nth-child(2) { animation-delay: .12s; }
+    .settled-mouse:nth-child(3) { animation-delay: .24s; }
+    .settled-mouse:nth-child(4) { animation-delay: .36s; }
+
+    .movie-caption {
+      position: absolute;
+      z-index: 5;
+      right: 12px;
+      bottom: 10px;
+      left: 12px;
+      width: fit-content;
+      max-width: calc(100% - 24px);
+      margin: auto;
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: #ffffffed;
+      color: #304c59;
+      font-size: clamp(13px, 1.4vw, 17px);
+      font-weight: 700;
+      text-align: center;
+      opacity: 0;
+      animation: caption-one 16s ease-in-out 1 both paused;
+    }
+
+    .movie-caption.caption-two { animation-name: caption-two; }
+    .movie-caption.caption-three { animation-name: caption-three; }
+    .movie-caption.caption-four { animation-name: caption-four; }
+
+    .speciation-stage.is-playing .speciation-bridge,
+    .speciation-stage.is-playing .walker,
+    .speciation-stage.is-playing .generation-set,
+    .speciation-stage.is-playing .settled-mouse,
+    .speciation-stage.is-playing .movie-caption {
+      animation-play-state: running;
+    }
+
+    .speciation-stage.is-playing .early-generation .settled-mouse,
+    .speciation-stage.is-playing .late-generation .settled-mouse {
+      animation-play-state: running;
+    }
+
+    .speciation-stage.is-playing .walker {
+      animation-play-state: running;
+    }
+
+    .speciation-replay {
+      min-width: 0;
+      padding: 9px 16px;
+      font-size: 15px;
+    }
+
+    @keyframes bridge-split {
+      0%, 18% { opacity: 1; transform: scaleX(1); }
+      32%, 100% { opacity: 0; transform: scaleX(0); }
+    }
+
+    @keyframes travel-to-forest {
+      0%, 12% { left: var(--start-position, 50%); opacity: 1; }
+      31% { left: var(--destination); opacity: 1; }
+      42%, 100% { left: var(--destination); opacity: 0; }
+    }
+
+    @keyframes travel-to-beach {
+      0%, 12% { left: var(--start-position, 50%); opacity: 1; }
+      31% { left: var(--destination); opacity: 1; }
+      42%, 100% { left: var(--destination); opacity: 0; }
+    }
+
+    @keyframes mouse-hop {
+      from { translate: 0 0; }
+      to { translate: 0 -5px; }
+    }
+
+    @keyframes wave-sway {
+      from { translate: -3px 0; opacity: .65; }
+      to { translate: 3px 0; opacity: 1; }
+    }
+
+    @keyframes map-sea-split {
+      0%, 18% { width: 0; }
+      44%, 100% { width: 18%; }
+    }
+
+    @keyframes map-mouse-split {
+      0%, 16% { left: var(--start-left); top: var(--start-top); }
+      44%, 100% { left: var(--end-left); top: var(--end-top); }
+    }
+
+    @keyframes map-one-label {
+      0%, 26% { opacity: 1; }
+      38%, 100% { opacity: 0; }
+    }
+
+    @keyframes map-split-labels {
+      0%, 38% { opacity: 0; }
+      48%, 100% { opacity: 1; }
+    }
+
+    @keyframes map-caption-start {
+      0%, 27% { opacity: 1; }
+      39%, 100% { opacity: 0; }
+    }
+
+    @keyframes map-caption-end {
+      0%, 42% { opacity: 0; }
+      51%, 100% { opacity: 1; }
+    }
+
+    @keyframes dna-signal {
+      0%, 9%, 100% { transform: scale(1); box-shadow: none; }
+      2%, 6% { transform: scale(1.12); box-shadow: 0 0 0 2px #e39b3980; }
+    }
+
+    @keyframes reveal-early {
+      0%, 38% { opacity: 0; }
+      46%, 58% { opacity: 1; }
+      68%, 100% { opacity: 0; }
+    }
+
+    @keyframes reveal-late {
+      0%, 60% { opacity: 0; }
+      70%, 100% { opacity: 1; }
+    }
+
+    @keyframes caption-one {
+      0%, 18% { opacity: 1; }
+      24%, 100% { opacity: 0; }
+    }
+
+    @keyframes caption-two {
+      0%, 22% { opacity: 0; }
+      28%, 39% { opacity: 1; }
+      45%, 100% { opacity: 0; }
+    }
+
+    @keyframes caption-three {
+      0%, 42% { opacity: 0; }
+      48%, 61% { opacity: 1; }
+      67%, 100% { opacity: 0; }
+    }
+
+    @keyframes caption-four {
+      0%, 64% { opacity: 0; }
+      72%, 100% { opacity: 1; }
+    }
+
+    .dots { display: flex; justify-content: center; gap: 4px; margin: 2px 0 7px; }
+    .dot { width: clamp(9px, 1.1vw, 13px); aspect-ratio: 1; border-radius: 50%; border: 1px solid #344d56; }
+    .dark-fur { background: #51443f; }
+    .light-fur { background: #e0cba9; }
+    .snapshot b { font-size: clamp(12px, 1.2vw, 15px); }
+    .flow-arrow { color: #738a94; font-weight: 700; }
+
+    .reunion {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .reunion-side { text-align: center; }
+    .reunion-side .population { min-height: 105px; padding: 12px; }
+    .reunion-side .mouse { width: 62px; height: 50px; }
+    .slide:last-of-type .reunion .mouse { animation: mouse-hop 1.2s ease-in-out infinite alternate; }
+    .slide:last-of-type .reunion-side:nth-child(1) .mouse:nth-child(2) { animation-delay: .2s; }
+    .slide:last-of-type .reunion-side:nth-child(3) .mouse:nth-child(2) { animation-delay: .35s; }
+    .reunion-mark { font-size: clamp(28px, 4vw, 48px); color: #39738d; }
+    .slide:last-of-type .content { gap: 12px; }
+    .slide:last-of-type .reunion-side .population { min-height: 70px; }
+    .slide:last-of-type .reunion-side .mouse { width: 46px; height: 40px; }
+    .slide:last-of-type .reunion-side p { margin: 8px 0 0; font-size: 16px; }
+    .slide:last-of-type .card { padding: 16px 22px; }
+    .slide:last-of-type .takeaway { padding: 12px 18px; }
+
+    .takeaway {
+      padding: 16px 20px;
+      border-left: 5px solid #397d70;
+      border-radius: 10px;
+      background: #e8f4ef;
+      font-size: clamp(16px, 1.8vw, 22px);
+      font-weight: 650;
+    }
+
+    .controls {
+      width: min(96vw, 1280px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+    }
+
+    button {
+      min-width: 112px;
+      padding: 11px 18px;
+      border: 0;
+      border-radius: 12px;
+      background: #244e62;
+      color: white;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { background: #173c4f; }
+    button:focus-visible { outline: 3px solid #e39b39; outline-offset: 3px; }
+    button:disabled { background: #a7b5bb; cursor: default; }
+    .counter { min-width: 100px; color: #405c69; font-weight: 700; text-align: center; }
+    .key-hint { color: #627882; font-size: 14px; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    .svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+    @media (max-width: 720px) {
+      body { padding: 8px; gap: 8px; }
+      .deck { width: 100%; aspect-ratio: auto; height: min(82vh, 760px); border-radius: 16px; }
+      .slide { gap: 12px; padding: 16px; overflow: hidden; }
+      .isolation-map { min-height: 210px; }
+      .map-label { padding: 5px 8px; font-size: 10px; }
+      .map-label-a { left: 6%; }
+      .map-label-b { right: 6%; }
+      .map-mouse { width: 32px; height: 30px; }
+      .map-caption { padding: 6px 8px; font-size: 12px; }
+      .map-replay { padding: 8px 12px; }
+      .dna-intro { grid-template-columns: 1fr; }
+      .dna-evolution { grid-template-columns: 1fr; gap: 8px; }
+      .dna-arrow { transform: rotate(90deg); }
+      .dna-arrow { text-align: center; transform: rotate(90deg); }
+      .branch, .dna-explain { grid-template-columns: 1fr; gap: 8px; }
+      .lineage { grid-template-columns: 1fr; gap: 8px; }
+      .generations { grid-template-columns: 1fr; gap: 10px; }
+      .generation-panel { padding: 13px; }
+      .slide:nth-of-type(4) .content { gap: 8px; }
+      .slide:nth-of-type(4) .generation-panel { padding: 10px 12px; }
+      .slide:nth-of-type(4) .generation-panel > p { margin-bottom: 6px; }
+      .speciation-stage { min-height: 220px; aspect-ratio: 1.55 / 1; }
+      .speciation-water { left: 42%; width: 16%; }
+      .generation-set { width: 42%; }
+      .generation-set.forest-population { left: 0; }
+      .generation-set.beach-population { right: 0; }
+      .speciation-mouse.walker { width: 42px; height: 46px; }
+      .settled-mouse { flex: 0 0 42px; width: 42px; height: 28px; }
+      .generation-set .settled-mouse:nth-child(4) { display: none; }
+      .evolution-sequence {
+        grid-template-columns: none;
+        grid-auto-columns: min(82vw, 315px);
+        grid-auto-flow: column;
+        gap: 12px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 4px 4px 10px;
+        scroll-padding-inline: 4px;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: thin;
+      }
+      .evolution-step { padding: 12px; }
+      .evolution-step { scroll-snap-align: start; }
+      .evolution-step p { min-height: 0; }
+      .slide:nth-of-type(3) .evolution-sequence {
+        grid-template-columns: none;
+      }
+      .evolution-step:not(:last-child)::after { top: 50%; right: -12px; bottom: auto; content: "→"; }
+      .evolution-step { animation: none; opacity: 1; transform: none; transition: border-color .2s, box-shadow .2s; }
+      .evolution-step.is-current { border-color: #39738d; box-shadow: 0 0 0 3px #39738d24; }
+      .mobile-sequence-hint { display: block; margin: -4px 0 0; color: #526a76; font-size: 12px; }
+      .slide:nth-of-type(3) .mutation-note { padding: 6px 8px; font-size: 13px; }
+      .reunion-side .mouse { width: 40px; }
+      .controls { gap: 8px; }
+      button { min-width: 82px; padding: 10px; }
+      .key-hint { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+      .evolution-step { animation: none; opacity: 1; transform: none; }
+      .evolution-step .pair { animation: none !important; }
+      .snapshot { animation: none; }
+      .isolation-map .map-split-water { width: 18% !important; animation: none !important; }
+      .isolation-map .map-mouse { left: var(--end-left); top: var(--end-top); animation: none !important; }
+      .map-label-single, .map-caption-start { display: none !important; }
+      .map-label-a, .map-label-b, .map-water-label, .map-caption-end { opacity: 1 !important; animation: none !important; }
+      .map-split-water .waves span { animation: none !important; }
+      .speciation-bridge, .speciation-mouse.walker, .generation-set.early-generation,
+      .generation-set.late-generation, .movie-caption { animation: none !important; }
+      .waves span, .slide:first-of-type .population .mouse, .slide:last-of-type .reunion .mouse { animation: none !important; }
+      .speciation-bridge { opacity: 0; transform: scaleX(0); }
+      .speciation-mouse.walker { display: none; }
+      .generation-set.early-generation { display: none; }
+      .generation-set.late-generation { opacity: 1 !important; }
+      .movie-caption { display: none; }
+      .movie-caption.caption-four { display: block; opacity: 1 !important; }
+      .settled-mouse { animation: none; }
+    }
+
+    @page { size: 16in 9in; margin: 0; }
+    @media print {
+      html, body { width: 16in; min-height: 0; margin: 0; padding: 0; display: block; background: #fff; }
+      .deck { width: 16in; height: auto; max-width: none; aspect-ratio: auto; overflow: visible; border-radius: 0; box-shadow: none; }
+      .slide {
+        position: relative;
+        inset: auto;
+        width: 16in;
+        height: 9in;
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition: none;
+        page-break-after: always;
+        break-after: page;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .slide:last-of-type { page-break-after: auto; break-after: auto; }
+      .evolution-step { animation: none !important; opacity: 1 !important; transform: none !important; }
+      .evolution-step .pair { animation: none !important; }
+      .snapshot { animation: none !important; }
+      .isolation-map .map-split-water { width: 18% !important; animation: none !important; }
+      .isolation-map .map-mouse { left: var(--end-left); top: var(--end-top); animation: none !important; }
+      .map-label-single, .map-caption-start { display: none !important; }
+      .map-label-a, .map-label-b, .map-water-label, .map-caption-end { opacity: 1 !important; animation: none !important; }
+      .map-split-water .waves span { animation: none !important; }
+      .speciation-bridge, .speciation-mouse.walker, .generation-set, .movie-caption, .settled-mouse { animation: none !important; }
+      .waves span, .slide:first-of-type .population .mouse, .slide:last-of-type .reunion .mouse { animation: none !important; }
+      .speciation-bridge { opacity: 0 !important; transform: scaleX(0) !important; }
+      .speciation-mouse.walker, .generation-set.early-generation, .movie-caption:not(.caption-four) { display: none !important; }
+      .generation-set.late-generation { display: flex !important; opacity: 1 !important; }
+      .movie-caption.caption-four { display: block !important; opacity: 1 !important; }
+      .evolution-sequence { grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+      .mobile-sequence-hint, .controls, .map-replay, .speciation-replay { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <g id="mouse">
+      <path d="M-23 4 C-46 5 -36 25 -57 20" fill="none" stroke="#a38373" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="0" cy="0" rx="26" ry="17" fill="inherit" stroke="#514a45" stroke-width="2.5"/>
+      <circle cx="22" cy="-7" r="13" fill="inherit" stroke="#514a45" stroke-width="2.5"/>
+      <circle cx="15" cy="-21" r="8" fill="currentColor" stroke="#514a45" stroke-width="2.5"/>
+      <circle cx="15" cy="-21" r="4" fill="#e5beb0"/>
+      <circle cx="28" cy="-10" r="2.3" fill="#253640"/>
+      <circle cx="35" cy="-3" r="2.5" fill="#514a45"/>
+    </g>
+  </svg>
+
+  <main class="deck" id="deck" aria-label="Presentasjon om artsdannelse">
+    <section class="slide active" aria-labelledby="slide-title-1">
+      <header>
+        <p class="eyebrow">Biologi · artsdannelse</p>
+        <h1 id="slide-title-1">Hvordan kan én art bli til to?</h1>
+        <p class="lead">En visuell fortelling om populasjoner, DNA og endringer over mange generasjoner.</p>
+      </header>
+      <div class="content">
+        <div class="card">
+          <h2 class="center">Start med én populasjon</h2>
+          <p class="center">Individene er ikke helt like. Noen forskjeller kan arves.</p>
+          <div class="population" aria-label="Mus med ulike pelsfarger">
+            <svg class="mouse" viewBox="-60 -30 110 60" style="color:#51443f" role="img" aria-label="Mørk mus"><use href="#mouse"/></svg>
+            <svg class="mouse" viewBox="-60 -30 110 60" style="color:#8d6654" role="img" aria-label="Brun mus"><use href="#mouse"/></svg>
+            <svg class="mouse" viewBox="-60 -30 110 60" style="color:#b79b82" role="img" aria-label="Lys brun mus"><use href="#mouse"/></svg>
+            <svg class="mouse" viewBox="-60 -30 110 60" style="color:#e0cba9" role="img" aria-label="Lys mus"><use href="#mouse"/></svg>
+          </div>
+        </div>
+      </div>
+      <p class="note">Pelsfarge er bare ett eksempel på variasjon – og bestemmes ofte av flere gener.</p>
+    </section>
+
+    <section class="slide" aria-labelledby="slide-title-2" aria-hidden="true">
+      <header>
+        <p class="eyebrow">Trinn 1 · gruppa blir delt</p>
+        <h2 id="slide-title-2">Én musegruppe blir delt av havet</h2>
+        <p class="lead">Først lever alle i samme populasjon. Så brer havet seg mellom dem.</p>
+      </header>
+      <div class="content">
+        <div class="isolation-map" role="img" aria-label="Animasjon: Én gruppe mus lever sammen på land. Havet stiger opp mellom dem, og gruppa blir delt i to.">
+          <div class="map-land" aria-hidden="true"></div>
+          <span class="map-label map-label-single" aria-hidden="true">ÉN POPULASJON</span>
+          <span class="map-label map-label-a" aria-hidden="true">GRUPPE A</span>
+          <span class="map-label map-label-b" aria-hidden="true">GRUPPE B</span>
+          <svg class="map-mouse" style="--start-left:41%; --end-left:13%; --start-top:34%; --end-top:37%; color:#51443f" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+          <svg class="map-mouse" style="--start-left:47%; --end-left:25%; --start-top:48%; --end-top:57%; color:#8d6654" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+          <svg class="map-mouse" style="--start-left:53%; --end-left:36%; --start-top:34%; --end-top:37%; color:#b79b82" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+          <svg class="map-mouse" style="--start-left:59%; --end-left:64%; --start-top:48%; --end-top:37%; color:#e0cba9" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+          <svg class="map-mouse" style="--start-left:44%; --end-left:75%; --start-top:59%; --end-top:57%; color:#51443f" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+          <svg class="map-mouse" style="--start-left:56%; --end-left:87%; --start-top:59%; --end-top:37%; color:#e0cba9" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+          <div class="map-split-water" aria-hidden="true">
+            <span class="map-water-label">HAV</span>
+            <div class="waves"><span></span><span></span><span></span></div>
+          </div>
+          <p class="map-caption map-caption-start" aria-hidden="true">Musene lever sammen i én populasjon.</p>
+          <p class="map-caption map-caption-end" aria-hidden="true">Havet har delt gruppa i to.</p>
+        </div>
+        <button class="map-replay" id="replay-isolation" type="button">↻ Spill animasjonen på nytt</button>
+        <p class="takeaway">At gruppa blir delt betyr ikke at det straks har blitt to arter.</p>
+      </div>
+      <p class="note">Da møtes musene sjeldnere og får færre unger sammen.</p>
+    </section>
+
+    <section class="slide" aria-labelledby="slide-title-3" aria-hidden="true">
+      <header>
+        <p class="eyebrow">Trinn 2 · DNA</p>
+        <h2 id="slide-title-3">Arv gir variasjon – mutasjoner kan gi nye forskjeller</h2>
+        <p class="lead">Avkom arver ulike kombinasjoner av DNA fra foreldrene.</p>
+      </header>
+      <div class="content">
+        <div class="evolution-sequence" aria-label="Animasjon: arvelig variasjon og en mulig tilfeldig mutasjon over generasjoner">
+          <article class="evolution-step is-current">
+            <h3>1 · Foreldre</h3>
+            <p>Individer i samme art kan ha ulike genvarianter.</p>
+            <div class="dna-mini">
+              <div class="dna-line">
+                <span class="dna-line-label">P1</span>
+                <div class="pair-row" aria-label="Lite DNA-utdrag A-T, C-G, T-A, C-G">
+                  <span class="pair"><span class="base a">A</span><span class="base t">T</span></span>
+                  <span class="pair"><span class="base c">C</span><span class="base g">G</span></span>
+                  <span class="pair"><span class="base t">T</span><span class="base a">A</span></span>
+                  <span class="pair"><span class="base c">C</span><span class="base g">G</span></span>
+                </div>
+              </div>
+              <div class="dna-line">
+                <span class="dna-line-label">P2</span>
+                <div class="pair-row" aria-label="Lite DNA-utdrag med andre genvarianter">
+                  <span class="pair"><span class="base a">A</span><span class="base t">T</span></span>
+                  <span class="pair"><span class="base a">A</span><span class="base t">T</span></span>
+                  <span class="pair"><span class="base t">T</span><span class="base a">A</span></span>
+                  <span class="pair"><span class="base g">G</span><span class="base c">C</span></span>
+                </div>
+              </div>
+            </div>
+            <div class="mutation-caption">Små DNA-utdrag er ulike allerede før avkommet blir til.</div>
+          </article>
+          <article class="evolution-step">
+            <h3>2 · G1 · arv</h3>
+            <p>Søsken kan arve ulike kombinasjoner.</p>
+            <div class="dna-mini">
+              <div class="dna-line">
+                <span class="dna-line-label">Avkom A</span>
+                <div class="pair-row" aria-label="Arvet DNA-utdrag A-T, C-G, T-A, G-C">
+                  <span class="pair"><span class="base a">A</span><span class="base t">T</span></span>
+                  <span class="pair"><span class="base c">C</span><span class="base g">G</span></span>
+                  <span class="pair"><span class="base t">T</span><span class="base a">A</span></span>
+                  <span class="pair"><span class="base g">G</span><span class="base c">C</span></span>
+                </div>
+              </div>
+              <div class="dna-line">
+                <span class="dna-line-label">Avkom B</span>
+                <div class="pair-row" aria-label="Et annet arvet DNA-utdrag A-T, A-T, T-A, C-G">
+                  <span class="pair"><span class="base a">A</span><span class="base t">T</span></span>
+                  <span class="pair"><span class="base a">A</span><span class="base t">T</span></span>
+                  <span class="pair"><span class="base t">T</span><span class="base a">A</span></span>
+                  <span class="pair"><span class="base c">C</span><span class="base g">G</span></span>
+                </div>
+              </div>
+            </div>
+            <div class="mutation-caption">Ulikheten her kommer fra arv, ikke en ny mutasjon.</div>
+          </article>
+          <article class="evolution-step">
+            <h3>3 · G2 · mutasjon?</h3>
+            <p>DNA kan endres tilfeldig i én kjønnscelle – eller være uendret.</p>
+            <div class="dna-mini">
+              <div class="dna-line">
+                <span class="dna-line-label">Avkom</span>
+                <div class="pair-row" aria-label="DNA-utdrag med én ny mutasjon markert">
+                  <span class="pair"><span class="base a">A</span><span class="base t">T</span></span>
+                  <span class="pair"><span class="base c">C</span><span class="base g">G</span></span>
+                  <span class="pair mutation"><span class="base c">C</span><span class="base g">G</span></span>
+                  <span class="pair"><span class="base g">G</span><span class="base c">C</span></span>
+                </div>
+              </div>
+              <div class="dna-line">
+                <span class="dna-line-label">Søsken</span>
+                <div class="pair-row" aria-label="DNA-utdrag uten denne mutasjonen">
+                  <span class="pair"><span class="base a">A</span><span class="base t">T</span></span>
+                  <span class="pair"><span class="base c">C</span><span class="base g">G</span></span>
+                  <span class="pair"><span class="base t">T</span><span class="base a">A</span></span>
+                  <span class="pair"><span class="base g">G</span><span class="base c">C</span></span>
+                </div>
+              </div>
+            </div>
+            <div class="mutation-caption">Én mulig hendelse – ikke en fast del av hver generasjon.</div>
+          </article>
+          <article class="evolution-step">
+            <h3>4 · G3 · arv videre</h3>
+            <p>Mutasjonen kan arves av noen avkom.</p>
+            <div class="dna-mini">
+              <div class="dna-line">
+                <span class="dna-line-label">Avkom</span>
+                <div class="pair-row" aria-label="Avkommet har arvet den markerte DNA-endringen">
+                  <span class="pair"><span class="base a">A</span><span class="base t">T</span></span>
+                  <span class="pair"><span class="base c">C</span><span class="base g">G</span></span>
+                  <span class="pair mutation"><span class="base c">C</span><span class="base g">G</span></span>
+                  <span class="pair"><span class="base g">G</span><span class="base c">C</span></span>
+                </div>
+              </div>
+              <div class="dna-line">
+                <span class="dna-line-label">Søsken</span>
+                <div class="pair-row" aria-label="Et søsken uten den markerte DNA-endringen">
+                  <span class="pair"><span class="base a">A</span><span class="base t">T</span></span>
+                  <span class="pair"><span class="base c">C</span><span class="base g">G</span></span>
+                  <span class="pair"><span class="base t">T</span><span class="base a">A</span></span>
+                  <span class="pair"><span class="base g">G</span><span class="base c">C</span></span>
+                </div>
+              </div>
+            </div>
+            <div class="inheritance-caption">Mutasjonen arves videre; den oppstår ikke på nytt hos alle.</div>
+          </article>
+        </div>
+        <p class="mobile-sequence-hint">Sveip sidelengs for å følge trinnene →</p>
+        <div class="mutation-note">Her ser vi på arv og genetisk variasjon, ikke naturlig utvalg. Mutasjoner er tilfeldige og skjer ikke nødvendigvis i hver generasjon.</div>
+      </div>
+      <p class="note">DNA-utdragene er forenklet. Mutasjoner gir ikke alltid en synlig egenskap.</p>
+    </section>
+
+    <section class="slide" aria-labelledby="slide-title-4" aria-hidden="true">
+      <header>
+        <p class="eyebrow">Trinn 3 · naturlig utvalg over tid</p>
+        <h2 id="slide-title-4">Miljøer kan favorisere ulike arvelige trekk</h2>
+        <p class="lead">Bedre kamuflasje kan gi flere overlevende avkom. Hver prikk er én mus.</p>
+      </header>
+      <div class="content">
+        <div class="generations">
+          <article class="generation-panel forest">
+            <h3>Skog · mørk pels kamuflerer bedre</h3>
+            <p>I dette eksemplet blir mørke mus sjeldnere oppdaget av rovdyr, og får i snitt flere avkom.</p>
+            <div class="snapshots">
+              <div class="snapshot current" data-generation="0">
+                <div class="dots"><i class="dot dark-fur"></i><i class="dot dark-fur"></i><i class="dot light-fur"></i><i class="dot light-fur"></i><i class="dot light-fur"></i></div>
+                <b>G1 · 2/5</b>
+              </div>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <div class="snapshot" data-generation="1">
+                <div class="dots"><i class="dot dark-fur"></i><i class="dot dark-fur"></i><i class="dot dark-fur"></i><i class="dot light-fur"></i><i class="dot light-fur"></i></div>
+                <b>G10 · 3/5</b>
+              </div>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <div class="snapshot" data-generation="2">
+                <div class="dots"><i class="dot dark-fur"></i><i class="dot dark-fur"></i><i class="dot dark-fur"></i><i class="dot dark-fur"></i><i class="dot light-fur"></i></div>
+                <b>G100 · 4/5</b>
+              </div>
+            </div>
+          </article>
+          <article class="generation-panel beach">
+            <h3>Strand · lys pels kamuflerer bedre</h3>
+            <p>I dette eksemplet blir lyse mus sjeldnere oppdaget av rovdyr, og får i snitt flere avkom.</p>
+            <div class="snapshots">
+              <div class="snapshot current" data-generation="0">
+                <div class="dots"><i class="dot light-fur"></i><i class="dot light-fur"></i><i class="dot dark-fur"></i><i class="dot dark-fur"></i><i class="dot dark-fur"></i></div>
+                <b>G1 · 2/5</b>
+              </div>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <div class="snapshot" data-generation="1">
+                <div class="dots"><i class="dot light-fur"></i><i class="dot light-fur"></i><i class="dot light-fur"></i><i class="dot dark-fur"></i><i class="dot dark-fur"></i></div>
+                <b>G10 · 3/5</b>
+              </div>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <div class="snapshot" data-generation="2">
+                <div class="dots"><i class="dot light-fur"></i><i class="dot light-fur"></i><i class="dot light-fur"></i><i class="dot light-fur"></i><i class="dot dark-fur"></i></div>
+                <b>G100 · 4/5</b>
+              </div>
+            </div>
+          </article>
+        </div>
+        <p class="takeaway">Da kan en pelsvariant bli vanligere i gruppen.</p>
+      </div>
+      <p class="note">Forenklet eksempel: andelen med trekket endres i populasjonen – ikke pelsen til enkeltmus. Utviklingen er ikke garantert.</p>
+    </section>
+
+    <section class="slide" aria-labelledby="slide-title-5" aria-hidden="true">
+      <header>
+        <p class="eyebrow">Animert fortelling · fra én populasjon til to</p>
+        <h2 id="slide-title-5">Se musene bli skilt av havet</h2>
+        <p class="lead">Følg musene mens grupper skilles og endrer seg over mange generasjoner.</p>
+      </header>
+      <div class="content">
+        <div class="speciation-movie">
+          <div class="speciation-stage" role="img" aria-label="Animasjon: En blandet gruppe mus deles av et hav. Over mange generasjoner blir mørk pels vanligere i skogen og lys pels vanligere på stranden.">
+            <div class="speciation-forest"></div>
+            <div class="speciation-beach"></div>
+            <div class="speciation-water"></div>
+            <div class="speciation-bridge"></div>
+            <span class="speciation-label forest-label">SKOG</span>
+            <span class="speciation-label beach-label">STRAND</span>
+
+            <svg class="speciation-mouse walker forest-walker" style="--start-position:32%; --destination:25%; --mouse-bottom:25%; --mouse-color:#51443f" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+            <svg class="speciation-mouse walker beach-walker" style="--start-position:44%; --destination:75%; --mouse-bottom:25%; --mouse-color:#b79b82" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+            <svg class="speciation-mouse walker forest-walker" style="--start-position:56%; --destination:31%; --mouse-bottom:25%; --mouse-color:#8d6654" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+            <svg class="speciation-mouse walker beach-walker" style="--start-position:68%; --destination:69%; --mouse-bottom:25%; --mouse-color:#e0cba9" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+            <svg class="speciation-mouse walker forest-walker" style="--start-position:32%; --destination:36%; --mouse-bottom:38%; --mouse-color:#b79b82" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+            <svg class="speciation-mouse walker beach-walker" style="--start-position:44%; --destination:64%; --mouse-bottom:38%; --mouse-color:#51443f" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+            <svg class="speciation-mouse walker forest-walker" style="--start-position:56%; --destination:21%; --mouse-bottom:38%; --mouse-color:#51443f" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+            <svg class="speciation-mouse walker beach-walker" style="--start-position:68%; --destination:79%; --mouse-bottom:38%; --mouse-color:#e0cba9" viewBox="-60 -30 110 60" aria-hidden="true"><use href="#mouse"/></svg>
+
+            <div class="generation-set early-generation forest-population" aria-hidden="true">
+              <svg class="settled-mouse" style="color:#51443f" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+              <svg class="settled-mouse" style="color:#8d6654" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+              <svg class="settled-mouse" style="color:#b79b82" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+              <svg class="settled-mouse" style="color:#e0cba9" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+            </div>
+            <div class="generation-set early-generation beach-population" aria-hidden="true">
+              <svg class="settled-mouse" style="color:#e0cba9" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+              <svg class="settled-mouse" style="color:#b79b82" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+              <svg class="settled-mouse" style="color:#8d6654" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+              <svg class="settled-mouse" style="color:#51443f" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+            </div>
+            <div class="generation-set late-generation forest-population" aria-hidden="true">
+              <svg class="settled-mouse" style="color:#51443f" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+              <svg class="settled-mouse" style="color:#51443f" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+              <svg class="settled-mouse" style="color:#51443f" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+              <svg class="settled-mouse" style="color:#8d6654" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+            </div>
+            <div class="generation-set late-generation beach-population" aria-hidden="true">
+              <svg class="settled-mouse" style="color:#e0cba9" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+              <svg class="settled-mouse" style="color:#e0cba9" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+              <svg class="settled-mouse" style="color:#e0cba9" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+              <svg class="settled-mouse" style="color:#b79b82" viewBox="-60 -30 110 60"><use href="#mouse"/></svg>
+            </div>
+
+            <p class="movie-caption caption-one">Én populasjon – musene har allerede ulike pelsvarianter.</p>
+            <p class="movie-caption caption-two">Et hav hindrer gruppene i å møtes like ofte.</p>
+            <p class="movie-caption caption-three">Over mange generasjoner endres andelen av pelsvarianter.</p>
+            <p class="movie-caption caption-four">Mørkere mus blir vanligere i skogen – lysere på stranden.</p>
+          </div>
+          <button class="speciation-replay" id="replay-speciation" type="button">↻ Spill animasjonen på nytt</button>
+        </div>
+      </div>
+      <p class="note">Det er populasjonene som endrer seg – ikke pelsen til enkeltmus. Animasjonen viser ikke alene at det har oppstått to arter.</p>
+    </section>
+
+    <section class="slide" aria-labelledby="slide-title-6" aria-hidden="true">
+      <header>
+        <p class="eyebrow">Trinn 4 · når gruppene møtes igjen</p>
+        <h2 id="slide-title-6">Møtes gruppene igjen?</h2>
+        <p class="lead">Selv om havet forsvinner, kan gruppene ha blitt ulike.</p>
+      </header>
+      <div class="content">
+        <div class="reunion">
+          <div class="reunion-side">
+            <div class="population forest">
+              <svg class="mouse" viewBox="-60 -30 110 60" style="color:#51443f" aria-hidden="true"><use href="#mouse"/></svg>
+              <svg class="mouse" viewBox="-60 -30 110 60" style="color:#51443f" aria-hidden="true"><use href="#mouse"/></svg>
+            </div>
+            <p><strong>Skog-gruppen</strong></p>
+          </div>
+          <div class="reunion-mark" aria-hidden="true">↔</div>
+          <div class="reunion-side">
+            <div class="population beach">
+              <svg class="mouse" viewBox="-60 -30 110 60" style="color:#e0cba9" aria-hidden="true"><use href="#mouse"/></svg>
+              <svg class="mouse" viewBox="-60 -30 110 60" style="color:#e0cba9" aria-hidden="true"><use href="#mouse"/></svg>
+            </div>
+            <p><strong>Strand-gruppen</strong></p>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Når regner vi dem som to arter?</h3>
+          <p>Hvis gruppene ikke lenger kan få unger sammen som selv kan få unger, kan vi regne dem som to arter.</p>
+        </div>
+      </div>
+      <p class="note">Dette skjer gradvis over mange generasjoner – ingen enkeltmus blir plutselig en ny art.</p>
+    </section>
+  </main>
+
+  <nav class="controls" aria-label="Lysbildekontroller">
+    <button id="previous" type="button" disabled>← Forrige</button>
+    <span class="counter" id="counter" aria-live="polite">Lysbilde 1 av 6</span>
+    <button id="next" type="button">Neste →</button>
+    <span class="key-hint">Du kan også bruke ← og → på tastaturet</span>
+  </nav>
+
+  <script>
+    (function () {
+      var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
+      var previous = document.getElementById("previous");
+      var next = document.getElementById("next");
+      var counter = document.getElementById("counter");
+      var isolationMap = document.querySelector(".isolation-map");
+      var replayIsolation = document.getElementById("replay-isolation");
+      var speciationStage = document.querySelector(".speciation-stage");
+      var replaySpeciation = document.getElementById("replay-speciation");
+      var current = 0;
+      var evolutionTrack = document.querySelector(".evolution-sequence");
+
+      if (evolutionTrack) {
+        var evolutionSteps = Array.prototype.slice.call(evolutionTrack.querySelectorAll(".evolution-step"));
+        evolutionTrack.addEventListener("scroll", function () {
+          var trackLeft = evolutionTrack.getBoundingClientRect().left;
+          var currentStep = evolutionSteps.reduce(function (closest, step) {
+            var distance = Math.abs(step.getBoundingClientRect().left - trackLeft);
+            return distance < closest.distance ? { step: step, distance: distance } : closest;
+          }, { step: evolutionSteps[0], distance: Infinity }).step;
+          evolutionSteps.forEach(function (step) {
+            step.classList.toggle("is-current", step === currentStep);
+          });
+        }, { passive: true });
+      }
+
+      function show(index) {
+        current = Math.max(0, Math.min(index, slides.length - 1));
+        slides.forEach(function (slide, i) {
+          var active = i === current;
+          slide.classList.toggle("active", active);
+          slide.setAttribute("aria-hidden", active ? "false" : "true");
+          var map = slide.querySelector(".isolation-map");
+          if (map) map.classList.toggle("is-playing", active);
+          var stage = slide.querySelector(".speciation-stage");
+          if (stage) stage.classList.toggle("is-playing", active);
+        });
+        previous.disabled = current === 0;
+        next.disabled = current === slides.length - 1;
+        counter.textContent = "Lysbilde " + (current + 1) + " av " + slides.length;
+      }
+
+      if (isolationMap && replayIsolation) {
+        replayIsolation.addEventListener("click", function () {
+          var animatedElements = isolationMap.querySelectorAll(
+            ".map-split-water, .map-water-label, .map-mouse, .map-label, .map-caption, .waves span"
+          );
+          isolationMap.classList.remove("is-playing");
+          animatedElements.forEach(function (element) {
+            element.style.animation = "none";
+          });
+          void isolationMap.offsetWidth;
+          animatedElements.forEach(function (element) {
+            element.style.animation = "";
+          });
+          if (isolationMap.closest(".slide").classList.contains("active")) {
+            isolationMap.classList.add("is-playing");
+          }
+        });
+      }
+
+      if (speciationStage && replaySpeciation) {
+        replaySpeciation.addEventListener("click", function () {
+          var animatedElements = speciationStage.querySelectorAll(
+            ".speciation-bridge, .walker, .generation-set, .settled-mouse, .movie-caption"
+          );
+          speciationStage.classList.remove("is-playing");
+          animatedElements.forEach(function (element) {
+            element.style.animation = "none";
+          });
+          void speciationStage.offsetWidth;
+          animatedElements.forEach(function (element) {
+            element.style.animation = "";
+          });
+          speciationStage.classList.add("is-playing");
+        });
+      }
+
+      previous.addEventListener("click", function () { show(current - 1); });
+      next.addEventListener("click", function () { show(current + 1); });
+      document.addEventListener("keydown", function (event) {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key === " " && event.target.tagName === "BUTTON") return;
+        if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") {
+          event.preventDefault();
+          show(current + 1);
+        } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
+          event.preventDefault();
+          show(current - 1);
+        } else if (event.key === "Home") {
+          show(0);
+        } else if (event.key === "End") {
+          show(slides.length - 1);
+        }
+      });
+    }());
+  </script>
+</body>
+</html>
